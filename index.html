@@ -338,8 +338,8 @@
       <span><strong>ESPACIO / ↑</strong> doble salto</span>
       <span><strong>↓</strong> deslizar / caída rápida</span>
       <span><strong>Duvs:</strong> mantener salto para planear</span>
-      <span><strong>Jaz:</strong> SHIFT para dash</span>
-      <span><strong>Fanta:</strong> escudo inicial</span>
+      <span><strong>Jaz:</strong> SHIFT / botón DASH (recarga 4 s)</span>
+      <span><strong>Fanta:</strong> escudo inicial; cuidado con los besos</span>
       <span><strong>Portal:</strong> mundo y controles invertidos hasta el siguiente</span>
       <span><strong>ENTER</strong> empezar / reiniciar</span>
     </div>
@@ -390,6 +390,9 @@
       const biomeNames = ["DESIERTO", "CIUDAD", "BOSQUE", "ESPACIO"];
       const groundY = 350;
       const playerX = 142;
+      const dashDuration = 30;
+      const dashCooldownDuration = 240;
+      const dashSpeedMultiplier = 2.2;
       const player = {
         y: groundY, velocityY: 0, ducking: false, jumpsUsed: 0, gliding: false,
         fastFalling: false, dashTimer: 0, dashCooldown: 0, shieldCharges: 0,
@@ -415,7 +418,9 @@
       let furyTimer = 0;
       let dustTimer = 0;
       let powerupDistance = 480;
-      let portalDistance = 900;
+      let portalDistance = 250;
+      let portalNoticeTimer = 0;
+      let portalNoticeText = "";
       let invertedWorld = false;
       const savedCharacter = localStorage.getItem("duveando-character");
       let selectedCharacter = Object.prototype.hasOwnProperty.call(characterNames, savedCharacter) ? savedCharacter : "duvs";
@@ -457,14 +462,23 @@
         characterHint.textContent = name === "duvs"
           ? "Duvs planea al mantener salto en el aire. Usa doble salto y caída rápida."
           : name === "fanta"
-            ? "Fanta empieza con un escudo que absorbe un golpe. Usa doble salto y deslízate."
-            : "Jaz hace dash con SHIFT. Usa doble salto y deslízate para esquivar.";
+            ? "Fanta empieza con un escudo, pero los besos son letales. Usa doble salto y deslízate."
+            : "Jaz usa SHIFT o el botón DASH para un impulso que atraviesa obstáculos (recarga de 4 s).";
         skillButton.hidden = name !== "jaz";
-        skillButton.textContent = player.dashCooldown > 0 ? "DASH..." : "DASH";
+        updateDashLabel();
         for (const [character, button] of Object.entries(characterOptions)) {
           button.setAttribute("aria-pressed", String(character === name));
         }
         render();
+      }
+
+      function updateDashLabel() {
+        const label = player.dashTimer > 0
+          ? "¡DASH!"
+          : player.dashCooldown > 0
+            ? `DASH ${Math.ceil(player.dashCooldown / 60)}s`
+            : "DASH";
+        if (skillButton.textContent !== label) skillButton.textContent = label;
       }
 
       updateRecords();
@@ -1206,7 +1220,7 @@
         ctx.fillStyle = "#f4e3ff";
         ctx.font = "900 10px 'Trebuchet MS', sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText("PORTAL", centerX, centerY - 97);
+        ctx.fillText("¡ENTRA!", centerX, centerY - 97);
         ctx.restore();
       }
 
@@ -1651,6 +1665,15 @@
           ctx.font = "900 11px 'Trebuchet MS', sans-serif";
           ctx.fillText("MUNDO INVERTIDO · CONTROLES AL REVÉS · VELOCIDAD x1.4", 18, 116);
         }
+        if (portalNoticeTimer > 0) {
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, portalNoticeTimer / 18);
+          ctx.textAlign = "center";
+          ctx.fillStyle = invertedWorld ? "#f0d7ff" : "#b9e8ef";
+          ctx.font = "1000 17px 'Trebuchet MS', sans-serif";
+          ctx.fillText(portalNoticeText, canvas.width / 2, 148);
+          ctx.restore();
+        }
         if (warningTimer > 0) {
           ctx.textAlign = "center";
           ctx.fillStyle = "#ff735f";
@@ -1803,7 +1826,9 @@
         furyTimer = 0;
         dustTimer = 0;
         invertedWorld = false;
-        portalDistance = 900;
+        portalDistance = 250;
+        portalNoticeTimer = 0;
+        portalNoticeText = "";
         controlInputs.jump.clear();
         controlInputs.duck.clear();
         keys.down = false;
@@ -1857,7 +1882,7 @@
         } else if (selectedCharacter === "fanta") {
           overlayTitle.textContent = "¡Moriste!";
           const deathMessages = {
-            arrows: "¡Evita los fantásticos besos la próxima vez! ;)",
+            kiss: "¡Evita los fantásticos besos la próxima vez! ;)",
             pit: "¡Te reciclaron!",
             cloud: "Si eres una Fanta, no puedes buscar la última Coca-Cola de la noche."
           };
@@ -1907,7 +1932,9 @@
         slowTimer = 0;
         furyTimer = 0;
         powerupDistance = 480;
-        portalDistance = 900;
+        portalDistance = 250;
+        portalNoticeTimer = 0;
+        portalNoticeText = "";
         invertedWorld = false;
         controlInputs.jump.clear();
         controlInputs.duck.clear();
@@ -1926,7 +1953,8 @@
       function spawnObstacle() {
         const make = (type, delay = 0, offset = 0) => {
           const width = type === "pit" ? 76 + Math.random() * 22 : type === "cloud" ? 90 : type === "banana" ? 72 : 82;
-          const obstacle = { type, x: canvas.width + 20 + offset, width };
+          const deathCause = selectedCharacter === "fanta" && type === "arrows" ? "kiss" : type;
+          const obstacle = { type, deathCause, x: canvas.width + 20 + offset, width };
           if (type === "banana") {
             delay = Math.max(delay, 30);
             warningTimer = Math.max(warningTimer, 30);
@@ -2006,10 +2034,11 @@
         player.dashTimer = Math.max(0, player.dashTimer - delta);
         player.dashCooldown = Math.max(0, player.dashCooldown - delta);
         player.squashTimer = Math.max(0, player.squashTimer - delta);
-        skillButton.textContent = player.dashCooldown > 0 ? "DASH..." : "DASH";
+        portalNoticeTimer = Math.max(0, portalNoticeTimer - delta);
+        updateDashLabel();
         speed = Math.min(6 + score / 450, 13) *
           (invertedWorld ? 1.4 : 1) *
-          (player.dashTimer > 0 ? 2.2 : 1) *
+          (player.dashTimer > 0 ? dashSpeedMultiplier : 1) *
           (slowTimer > 0 ? .62 : 1);
         worldOffset += speed * delta;
         distanceScore += speed * delta / 10 * (furyTimer > 0 ? 2 : 1) * comboMultiplier;
@@ -2017,7 +2046,7 @@
         portalDistance -= speed * delta;
         if (portalDistance <= 0) {
           obstacles.push({ type: "portal", x: canvas.width + 20, width: 68 });
-          portalDistance = 1800 + Math.random() * 240;
+          portalDistance = 1250 + Math.random() * 200;
           spawnDistance = Math.max(spawnDistance, 520);
         }
         spawnDistance -= speed * delta;
@@ -2087,7 +2116,8 @@
         }
 
         let collision = player.dashTimer > 0 || furyTimer > 0 ? null : obstacles.find(collides);
-        if (collision && player.shieldCharges > 0) {
+        const lethalKiss = collision && collision.deathCause === "kiss";
+        if (collision && player.shieldCharges > 0 && !lethalKiss) {
           player.shieldCharges--;
           obstacles.splice(obstacles.indexOf(collision), 1);
           emitParticles(playerX + 30, player.y - 24, "#83e6f4", 14);
@@ -2097,7 +2127,7 @@
         if (collision) {
           playTone(150, .2, "sawtooth");
           render();
-          finishGame(collision.type);
+          finishGame(collision.deathCause || collision.type);
           return;
         }
 
@@ -2159,6 +2189,10 @@
 
       function toggleInvertedWorld() {
         invertedWorld = !invertedWorld;
+        portalNoticeText = invertedWorld
+          ? "¡ATRAVESASTE EL PORTAL! MUNDO INVERTIDO"
+          : "¡REGRESASTE AL MUNDO NORMAL!";
+        portalNoticeTimer = 150;
         syncControls();
         updateControlLabels();
         emitParticles(playerX + 30, groundY - 30, invertedWorld ? "#d09aff" : "#7de4f2", 16);
@@ -2167,8 +2201,9 @@
 
       function activateDash() {
         if (selectedCharacter !== "jaz" || state !== "playing" || player.dashCooldown > 0) return;
-        player.dashTimer = 28;
-        player.dashCooldown = 240;
+        player.dashTimer = dashDuration;
+        player.dashCooldown = dashCooldownDuration;
+        updateDashLabel();
         playTone(680, .12, "sawtooth");
       }
 
