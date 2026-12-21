@@ -406,15 +406,15 @@
           [290, 540, 790, 1040, 1290, 1540, 1790, 2040, 2280]
         ],
         shipGates: [
-          [[2500, 130], [2780, 205], [3060, 155], [3340, 220], [3620, 135], [3900, 195], [4180, 145], [4460, 215], [4740, 165], [5020, 135]],
-          [[2500, 195], [2780, 135], [3060, 215], [3340, 160], [3620, 225], [3900, 145], [4180, 205], [4460, 130], [4740, 190], [5020, 150]],
-          [[2500, 155], [2780, 220], [3060, 135], [3340, 195], [3620, 150], [3900, 225], [4180, 165], [4460, 135], [4740, 210], [5020, 155]],
-          [[2500, 220], [2780, 155], [3060, 200], [3340, 130], [3620, 195], [3900, 150], [4180, 225], [4460, 165], [4740, 130], [5020, 205]]
+          [[3200, 130], [3480, 205], [3760, 155], [4040, 220], [4320, 135], [4600, 195], [4880, 145], [5160, 215], [5440, 165], [5720, 135]],
+          [[3200, 195], [3480, 135], [3760, 215], [4040, 160], [4320, 225], [4600, 145], [4880, 205], [5160, 130], [5440, 190], [5720, 150]],
+          [[3200, 155], [3480, 220], [3760, 135], [4040, 195], [4320, 150], [4600, 225], [4880, 165], [5160, 135], [5440, 210], [5720, 155]],
+          [[3200, 220], [3480, 155], [3760, 200], [4040, 130], [4320, 195], [4600, 150], [4880, 225], [5160, 165], [5440, 130], [5720, 205]]
         ],
         distance: 0,
         speed: 6.4,
-        length: 5200,
-        shipStart: 2350,
+        length: 6000,
+        shipStart: 2800,
         shipMode: false,
         y: groundY - miniLevelCubeSize,
         velocityY: 0,
@@ -1866,7 +1866,9 @@
         ctx.fillStyle = "#d4deed";
         const miniLevelInstructions = miniLevel.shipMode
           ? "MODO NAVE: mantén ESPACIO / ↑ / SUBIR para elevarte; suelta para descender"
-          : "MODO CUBO: salta con ESPACIO / ↑ / SALTAR; tienes doble salto";
+          : miniLevel.distance >= miniLevel.shipStart - 900
+            ? `NAVE EN ${Math.ceil(miniLevel.shipStart - miniLevel.distance)}: mantén ESPACIO para subir y suelta para bajar`
+            : "MODO CUBO: salta con ESPACIO / ↑ / SALTAR; tienes doble salto";
         ctx.fillText(miniLevelInstructions, 24, 61);
         ctx.textAlign = "right";
         ctx.fillText(`${score} PUNTOS`, 936, 38);
@@ -1891,6 +1893,26 @@
           ctx.closePath();
           ctx.fill();
           ctx.stroke();
+        }
+
+        if (!miniLevel.shipMode && miniLevel.distance >= miniLevel.shipStart - 900) {
+          const markerX = miniLevelCubeX + miniLevel.shipStart - miniLevel.distance;
+          if (markerX < canvas.width - 30 && markerX > miniLevelCubeX + miniLevelCubeSize) {
+            ctx.save();
+            ctx.strokeStyle = accent;
+            ctx.lineWidth = 2;
+            ctx.setLineDash([8, 6]);
+            ctx.beginPath();
+            ctx.moveTo(markerX, 110);
+            ctx.lineTo(markerX, groundY);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = accent;
+            ctx.font = "900 11px 'Trebuchet MS', sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillText("NAVE", markerX, 104);
+            ctx.restore();
+          }
         }
 
         if (miniLevel.shipMode) {
