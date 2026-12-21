@@ -341,7 +341,7 @@
       <span><strong>Jaz:</strong> SHIFT / botón DASH (recarga 4 s)</span>
       <span><strong>Fanta:</strong> escudo inicial; cuidado con los besos</span>
       <span><strong>Portal:</strong> mundo y controles invertidos hasta el siguiente</span>
-      <span><strong>Cada 1000 puntos:</strong> mininivel del cubo</span>
+      <span><strong>Cada 1000 puntos:</strong> reto largo de cubo y nave; mantén salto para subir y suelta para bajar en la nave</span>
       <span><strong>ENTER</strong> empezar / reiniciar</span>
     </div>
     <div class="touch-controls" aria-label="Controles táctiles">
@@ -393,19 +393,29 @@
       const playerX = 142;
       const miniLevelCubeSize = 28;
       const miniLevelCubeX = playerX + 8;
+      const miniLevelShipWidth = 34;
+      const miniLevelShipHeight = 22;
       const dashDuration = 30;
       const dashCooldownDuration = 240;
       const dashSpeedMultiplier = 2.2;
       const miniLevel = {
         layouts: [
-          [320, 640, 960, 1280, 1600, 1900],
-          [300, 560, 850, 1120, 1420, 1710, 1940],
-          [350, 670, 990, 1310, 1600, 1880],
-          [300, 590, 840, 1120, 1390, 1660, 1920]
+          [300, 540, 790, 1040, 1290, 1540, 1800, 2020, 2220],
+          [300, 560, 820, 1080, 1340, 1600, 1860, 2120, 2280],
+          [320, 580, 840, 1100, 1360, 1620, 1880, 2140, 2300],
+          [290, 540, 790, 1040, 1290, 1540, 1790, 2040, 2280]
+        ],
+        shipGates: [
+          [[2500, 130], [2780, 205], [3060, 155], [3340, 220], [3620, 135], [3900, 195], [4180, 145], [4460, 215], [4740, 165], [5020, 135]],
+          [[2500, 195], [2780, 135], [3060, 215], [3340, 160], [3620, 225], [3900, 145], [4180, 205], [4460, 130], [4740, 190], [5020, 150]],
+          [[2500, 155], [2780, 220], [3060, 135], [3340, 195], [3620, 150], [3900, 225], [4180, 165], [4460, 135], [4740, 210], [5020, 155]],
+          [[2500, 220], [2780, 155], [3060, 200], [3340, 130], [3620, 195], [3900, 150], [4180, 225], [4460, 165], [4740, 130], [5020, 205]]
         ],
         distance: 0,
         speed: 6.4,
-        length: 2200,
+        length: 5200,
+        shipStart: 2350,
+        shipMode: false,
         y: groundY - miniLevelCubeSize,
         velocityY: 0,
         jumpsUsed: 0,
@@ -1848,10 +1858,16 @@
         ctx.font = "1000 17px 'Trebuchet MS', sans-serif";
         ctx.textAlign = "left";
         ctx.fillStyle = "#fff4d1";
-        ctx.fillText(`MININIVEL DEL CUBO · ${biomeNames[miniLevel.biome]}`, 24, 38);
+        const miniLevelTitle = miniLevel.shipMode
+          ? `FASE DE LA NAVE · ${biomeNames[miniLevel.biome]}`
+          : `MININIVEL DEL CUBO · ${biomeNames[miniLevel.biome]}`;
+        ctx.fillText(miniLevelTitle, 24, 38);
         ctx.font = "700 12px 'Trebuchet MS', sans-serif";
         ctx.fillStyle = "#d4deed";
-        ctx.fillText("ESPACIO / ↑ / botón SALTAR: esquiva los pinchos (doble salto) y llega a la meta", 24, 61);
+        const miniLevelInstructions = miniLevel.shipMode
+          ? "MODO NAVE: mantén ESPACIO / ↑ / SUBIR para elevarte; suelta para descender"
+          : "MODO CUBO: salta con ESPACIO / ↑ / SALTAR; tienes doble salto";
+        ctx.fillText(miniLevelInstructions, 24, 61);
         ctx.textAlign = "right";
         ctx.fillText(`${score} PUNTOS`, 936, 38);
 
@@ -1877,6 +1893,20 @@
           ctx.stroke();
         }
 
+        if (miniLevel.shipMode) {
+          for (const [distance, gapTop] of miniLevel.shipGates[miniLevel.biome]) {
+            const x = miniLevelCubeX + distance - miniLevel.distance;
+            if (x + 52 < 0 || x > canvas.width) continue;
+            const gapBottom = gapTop + 94;
+            ctx.fillStyle = `${accent}bb`;
+            ctx.fillRect(x, 100, 46, gapTop - 100);
+            ctx.fillRect(x, gapBottom, 46, groundY - gapBottom);
+            ctx.fillStyle = accent;
+            ctx.fillRect(x - 3, gapTop - 5, 52, 5);
+            ctx.fillRect(x - 3, gapBottom, 52, 5);
+          }
+        }
+
         const finishX = miniLevelCubeX + miniLevel.length - miniLevel.distance;
         if (finishX > -10 && finishX < canvas.width + 10) {
           ctx.fillStyle = accent;
@@ -1889,25 +1919,44 @@
         }
 
         const colors = characterColors[selectedCharacter];
-        const marks = { duvs: "#f2b544", jaz: "#f4d276", fanta: "#205ab4" };
-        const centerX = miniLevelCubeX + miniLevelCubeSize / 2;
-        const centerY = miniLevel.y + miniLevelCubeSize / 2;
-        const rotation = miniLevel.y < groundY - miniLevelCubeSize
-          ? miniLevel.distance / 36
-          : 0;
         ctx.save();
-        ctx.translate(centerX, centerY);
-        ctx.rotate(rotation);
-        ctx.fillStyle = colors.head;
-        ctx.strokeStyle = colors.outline;
-        ctx.lineWidth = 3;
-        ctx.fillRect(-miniLevelCubeSize / 2, -miniLevelCubeSize / 2, miniLevelCubeSize, miniLevelCubeSize);
-        ctx.strokeRect(-miniLevelCubeSize / 2, -miniLevelCubeSize / 2, miniLevelCubeSize, miniLevelCubeSize);
-        ctx.fillStyle = "#fff7da";
-        ctx.fillRect(-8, -5, 4, 5);
-        ctx.fillRect(3, -5, 4, 5);
-        ctx.fillStyle = marks[selectedCharacter];
-        ctx.fillRect(-6, 5, 12, 4);
+        if (miniLevel.shipMode) {
+          const centerY = miniLevel.y + miniLevelShipHeight / 2;
+          ctx.translate(miniLevelCubeX + miniLevelShipWidth / 2, centerY);
+          ctx.fillStyle = colors.head;
+          ctx.strokeStyle = colors.outline;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(-miniLevelShipWidth / 2, 0);
+          ctx.lineTo(miniLevelShipWidth / 2, -miniLevelShipHeight / 2);
+          ctx.lineTo(miniLevelShipWidth / 2 - 5, miniLevelShipHeight / 2);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "#fff7da";
+          ctx.fillRect(-4, -4, 9, 8);
+          ctx.fillStyle = accent;
+          ctx.fillRect(-miniLevelShipWidth / 2 - 8, -4, 8, 8);
+        } else {
+          const marks = { duvs: "#f2b544", jaz: "#f4d276", fanta: "#205ab4" };
+          const centerX = miniLevelCubeX + miniLevelCubeSize / 2;
+          const centerY = miniLevel.y + miniLevelCubeSize / 2;
+          const rotation = miniLevel.y < groundY - miniLevelCubeSize
+            ? miniLevel.distance / 36
+            : 0;
+          ctx.translate(centerX, centerY);
+          ctx.rotate(rotation);
+          ctx.fillStyle = colors.head;
+          ctx.strokeStyle = colors.outline;
+          ctx.lineWidth = 3;
+          ctx.fillRect(-miniLevelCubeSize / 2, -miniLevelCubeSize / 2, miniLevelCubeSize, miniLevelCubeSize);
+          ctx.strokeRect(-miniLevelCubeSize / 2, -miniLevelCubeSize / 2, miniLevelCubeSize, miniLevelCubeSize);
+          ctx.fillStyle = "#fff7da";
+          ctx.fillRect(-8, -5, 4, 5);
+          ctx.fillRect(3, -5, 4, 5);
+          ctx.fillStyle = marks[selectedCharacter];
+          ctx.fillRect(-6, 5, 12, 4);
+        }
         ctx.restore();
         ctx.restore();
       }
@@ -1918,6 +1967,7 @@
         miniLevel.y = groundY - miniLevelCubeSize;
         miniLevel.velocityY = 0;
         miniLevel.jumpsUsed = 0;
+        miniLevel.shipMode = false;
         miniLevel.returnInverted = invertedWorld;
         invertedWorld = false;
         obstacles.length = 0;
@@ -1947,7 +1997,7 @@
       }
 
       function jumpMiniLevel() {
-        if (state !== "mini-level" || miniLevel.jumpsUsed >= 2) return;
+        if (state !== "mini-level" || miniLevel.shipMode || miniLevel.jumpsUsed >= 2) return;
         miniLevel.velocityY = miniLevel.jumpsUsed === 0 ? -13 : -11.5;
         miniLevel.jumpsUsed++;
         playTone(miniLevel.jumpsUsed === 2 ? 560 : 420, .08);
@@ -1976,24 +2026,53 @@
 
       function updateMiniLevel(delta, now) {
         miniLevel.distance += miniLevel.speed * delta;
-        const floorY = groundY - miniLevelCubeSize;
-        if (miniLevel.y < floorY || miniLevel.velocityY < 0) {
+        if (miniLevel.distance >= miniLevel.shipStart && !miniLevel.shipMode) {
+          miniLevel.shipMode = true;
+          miniLevel.y = 170;
+          miniLevel.velocityY = 0;
+          canvas.setAttribute("aria-label", `Fase de nave en ${biomeNames[miniLevel.biome]}. Mantén ESPACIO, flecha arriba o el botón SUBIR para elevarte; suelta para descender.`);
+          updateControlLabels();
+        }
+
+        if (miniLevel.shipMode) {
+          miniLevel.velocityY += (keys.jump ? -.82 : .82) * delta;
+          miniLevel.velocityY = Math.max(-5.2, Math.min(5.2, miniLevel.velocityY));
           miniLevel.y += miniLevel.velocityY * delta;
-          miniLevel.velocityY += .7 * delta;
-          if (miniLevel.y >= floorY) {
-            miniLevel.y = floorY;
+          const minY = 116;
+          const maxY = groundY - miniLevelShipHeight - 8;
+          if (miniLevel.y < minY || miniLevel.y > maxY) {
+            miniLevel.y = Math.max(minY, Math.min(maxY, miniLevel.y));
             miniLevel.velocityY = 0;
-            miniLevel.jumpsUsed = 0;
+          }
+        } else {
+          const floorY = groundY - miniLevelCubeSize;
+          if (miniLevel.y < floorY || miniLevel.velocityY < 0) {
+            miniLevel.y += miniLevel.velocityY * delta;
+            miniLevel.velocityY += .7 * delta;
+            if (miniLevel.y >= floorY) {
+              miniLevel.y = floorY;
+              miniLevel.velocityY = 0;
+              miniLevel.jumpsUsed = 0;
+            }
           }
         }
 
-        const hitSpike = miniLevel.layouts[miniLevel.biome].some(distance => {
-          const spikeX = miniLevelCubeX + distance - miniLevel.distance;
-          return spikeX < miniLevelCubeX + miniLevelCubeSize &&
-            spikeX + 38 > miniLevelCubeX &&
-            miniLevel.y + miniLevelCubeSize > groundY - 34;
-        });
-        if (hitSpike) {
+        const hitObstacle = miniLevel.shipMode
+          ? miniLevel.shipGates[miniLevel.biome].some(([distance, gapTop]) => {
+            const gateX = miniLevelCubeX + distance - miniLevel.distance;
+            const horizontalHit = gateX < miniLevelCubeX + miniLevelShipWidth &&
+              gateX + 46 > miniLevelCubeX;
+            const outsideGap = miniLevel.y < gapTop ||
+              miniLevel.y + miniLevelShipHeight > gapTop + 94;
+            return horizontalHit && outsideGap;
+          })
+          : miniLevel.layouts[miniLevel.biome].some(distance => {
+            const spikeX = miniLevelCubeX + distance - miniLevel.distance;
+            return spikeX < miniLevelCubeX + miniLevelCubeSize &&
+              spikeX + 38 > miniLevelCubeX &&
+              miniLevel.y + miniLevelCubeSize > groundY - 34;
+          });
+        if (hitObstacle) {
           renderMiniLevel();
           finishGame("mini-level");
           return;
@@ -2073,8 +2152,10 @@
         }
         updateRecords();
         if (cause === "mini-level") {
-          overlayTitle.textContent = "¡Nivel del cubo fallido!";
-          overlayCopy.textContent = `Puntuación: ${score}. El cubo chocó en ${biomeNames[miniLevel.biome]}. ¡Inténtalo de nuevo!`;
+          overlayTitle.textContent = "¡Reto del cubo y la nave fallido!";
+          overlayCopy.textContent = selectedCharacter === "duvs"
+            ? `Puntuación: ${score}. ey vale mia avispate por eso te pasa lo que te paso`
+            : `Puntuación: ${score}. El personaje chocó en ${biomeNames[miniLevel.biome]}. ¡Inténtalo de nuevo!`;
         } else if (cause === "banana") {
           overlayTitle.textContent = "¡Te bananearon!";
           overlayCopy.textContent = `Puntuación: ${score}. te bananearon${newCharacterRecord ? " ¡Nuevo récord personal!" : ""}`;
@@ -2263,7 +2344,7 @@
           (player.dashTimer > 0 ? dashSpeedMultiplier : 1) *
           (slowTimer > 0 ? .62 : 1);
         worldOffset += speed * delta;
-        distanceScore += speed * delta / 10 * (furyTimer > 0 ? 2 : 1) * comboMultiplier;
+        distanceScore += speed * delta / 15 * (furyTimer > 0 ? 2 : 1) * comboMultiplier;
         score = Math.floor(distanceScore + bonusScore);
         portalDistance -= speed * delta;
         if (portalDistance <= 0) {
@@ -2414,7 +2495,9 @@
       }
 
       function updateControlLabels() {
-        jumpButton.textContent = invertedWorld ? "AGACHARSE" : "SALTAR";
+        jumpButton.textContent = state === "mini-level" && miniLevel.shipMode
+          ? "SUBIR"
+          : invertedWorld ? "AGACHARSE" : "SALTAR";
         duckButton.textContent = invertedWorld ? "SALTAR" : "AGACHARSE";
       }
 
